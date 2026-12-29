@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup Condition="'$(PublishProfile)' == 'CPanel'">
+    <PublishProfileFullPath>$(MSBuildThisFileDirectory)CPanel.pubxml</PublishProfileFullPath>
+  </PropertyGroup>
+</Project>

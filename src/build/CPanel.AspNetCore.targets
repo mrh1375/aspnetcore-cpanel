@@ -1,0 +1,48 @@
+<Project>
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(CPanelPublish)' == 'true'">
+    <Content Update="appsettings.*.json" CopyToPublishDirectory="Never" />
+    <Content Include="$(MSBuildThisFileDirectory)app.js" Link="app.js" TargetPath="app.js"
+             CopyToPublishDirectory="Always" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+  <Target Name="ValidateCPanelPublish" BeforeTargets="PrepareForPublish" Condition="'$(PublishProfile)' == 'CPanel'">
+    <Error Condition="'$(CPanelPublish)' != 'true' Or '$(PublishDir)' != '$(_CPanelStage)'"
+           Text="Use the packaged CPanel profile without overriding PublishDir or -o." />
+    <Error Condition="'$(Configuration)' != 'Release' Or '$(TargetFramework)' != 'net10.0' Or '$(RuntimeIdentifier)' != 'linux-x64' Or '$(SelfContained)' != 'false' Or '$(UseAppHost)' != 'false' Or '$(PublishSingleFile)' == 'true' Or '$(NoBuild)' == 'true'"
+           Text="CPanel requires a Release framework-dependent linux-x64 publish." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(TargetName)', '^[A-Za-z0-9][A-Za-z0-9._-]*$'))"
+           Text="Use a simple assembly name with letters, digits, dots, underscores or hyphens." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(ThreadPoolMaxThreads)', '^[1-9][0-9]?$'))"
+           Text="CPanelMaxWorkers must be between 1 and 99." />
+  </Target>
+
+  <Target Name="PackageCPanel" AfterTargets="Publish" Condition="'$(CPanelPublish)' == 'true'">
+    <PropertyGroup>
+      <_CPanelArchive>$(_CPanelOutput)$(TargetName)-framework-dependent.zip</_CPanelArchive>
+      <_CPanelTemporary>$(_CPanelArchive).$(_CPanelId).tmp</_CPanelTemporary>
+    </PropertyGroup>
+    <ItemGroup>
+      <_CPanelRequired Include="app.js;$(TargetName).dll;$(TargetName).deps.json;$(TargetName).runtimeconfig.json;CPanel.AspNetCore.dll" />
+      <_CPanelExcluded Include="$(_CPanelStage)*.a;$(_CPanelStage)global.json" />
+      <_CPanelUnsafe Include="$(_CPanelStage)appsettings.*.json;$(_CPanelStage)**/.env*;$(_CPanelStage)**/*.pfx;$(_CPanelStage)**/*.pem;$(_CPanelStage)**/*.key;$(_CPanelStage)tmp/**;$(_CPanelStage)data/**" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_CPanelStage)%(_CPanelRequired.Identity)')" Text="Missing publish file %(_CPanelRequired.Identity)." />
+    <Error Condition="'@(_CPanelUnsafe)' != '' Or Exists('$(_CPanelStage)cpanel.entry')" Text="Unexpected configuration, private files or reserved cpanel.entry in the publish output." />
+    <Delete Files="@(_CPanelExcluded)" />
+    <WriteLinesToFile File="$(_CPanelStage)cpanel.entry" Lines="$(TargetName)" Overwrite="true" />
+    <ZipDirectory SourceDirectory="$(_CPanelStage)" DestinationFile="$(_CPanelTemporary)" />
+    <RemoveDir Directories="$(_CPanelStage)" />
+    <Move SourceFiles="$(_CPanelTemporary)" DestinationFiles="$(_CPanelArchive)" />
+    <Message Importance="high" Text="CPanel archive $(_CPanelArchive)" />
+    <OnError ExecuteTargets="CleanCPanelStage" />
+  </Target>
+
+  <Target Name="CleanCPanelStage">
+    <RemoveDir Directories="$(_CPanelStage)" />
+    <Delete Files="$(_CPanelTemporary)" />
+  </Target>
+</Project>
