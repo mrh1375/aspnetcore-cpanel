@@ -5,6 +5,6 @@
     <AssemblyName>Sample.Web_1</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CPanel.AspNetCore" Version="1.0.0" />
+    <PackageReference Include="CPanel.AspNetCore" Version="1.0.1" />
   </ItemGroup>
 </Project>
